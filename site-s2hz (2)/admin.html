@@ -1,0 +1,24 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Administration – S2HZ</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>Administration</h1><p id="msg" role="status"></p>
+<form id="login"><label>Email<input id="em" type="email" required></label><label>Mot de passe<input id="pw" type="password" required></label><button class="btn">Se connecter</button></form>
+<div id="panel" hidden></div></main><script src="config.js"></script><script>
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;let token;
+const S={team:['Équipe',['Nom et prénom','Fonction']],projects:['Projets',['Projet','Maître d’ouvrage','Montant (DH TTC)']]};
+const api=(p,o={})=>fetch(SB.url+p,{...o,headers:{apikey:SB.key,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}});
+if(!SB.url)say('Configuration manquante : remplissez config.js.');
+$('#login').onsubmit=async e=>{e.preventDefault();try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
+if(!r.ok)return say('Email ou mot de passe incorrect.');token=(await r.json()).access_token;
+for(const id in S)await section(id);$('#login').hidden=true;$('#panel').hidden=false;say('')}catch(x){say('Connexion impossible. Vérifiez internet et config.js.')}};
+async function section(id){const [title,cols]=S[id];const j=await(await api('/rest/v1/content?select=data&id=eq.'+id)).json();
+let rows=j[0]?.data;if(!rows){const h=new DOMParser().parseFromString(await(await fetch(id=='team'?'equipe.html':'projets.html')).text(),'text/html');
+rows=[...h.querySelector('main .grid').children].map(d=>id=='team'?{a:d.querySelector('h2').textContent,b:d.querySelector('p').textContent}:{a:d.querySelector('h3').textContent,b:d.querySelector('p').firstChild.textContent,c:d.querySelector('strong').textContent.replace(' DH TTC','')})}
+const s=document.createElement('section');s.innerHTML='<h2></h2><div></div><button class="btn">Ajouter</button> <button class="btn">Enregistrer</button>';
+s.querySelector('h2').textContent=title;const list=s.querySelector('div'),[add,save]=s.querySelectorAll('button');
+const row=r=>{const f=document.createElement('p');cols.forEach((c,i)=>{const n=document.createElement('input');n.placeholder=n.ariaLabel=c;n.value=r['abc'[i]]||'';f.append(n)});
+const x=document.createElement('button');x.textContent='Supprimer';x.onclick=()=>f.remove();f.append(x);list.append(f)};
+rows.forEach(row);add.onclick=()=>row({});
+save.onclick=async()=>{const data=[...list.children].map(f=>Object.fromEntries([...f.querySelectorAll('input')].map((n,i)=>['abc'[i],n.value.trim()])));
+const r=await api('/rest/v1/content',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id,data})});
+say(r.ok?title+' : modifications enregistrées.':title+' : échec, reconnectez-vous et réessayez.')};
+$('#panel').append(s)}
+</script></body></html>
