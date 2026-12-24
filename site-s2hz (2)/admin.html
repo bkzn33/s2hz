@@ -1,24 +1,44 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Administration – S2HZ</title><link rel="stylesheet" href="style.css"></head><body><main>
-<h1>Administration</h1><p id="msg" role="status"></p>
-<form id="login"><label>Email<input id="em" type="email" required></label><label>Mot de passe<input id="pw" type="password" required></label><button class="btn">Se connecter</button></form>
-<div id="panel" hidden></div></main><script src="config.js"></script><script>
-const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;let token;
-const S={team:['Équipe',['Nom et prénom','Fonction']],projects:['Projets',['Projet','Maître d’ouvrage','Montant (DH TTC)']]};
-const api=(p,o={})=>fetch(SB.url+p,{...o,headers:{apikey:SB.key,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}});
-if(!SB.url)say('Configuration manquante : remplissez config.js.');
-$('#login').onsubmit=async e=>{e.preventDefault();try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
-if(!r.ok){const b=await r.json().catch(()=>({}));return say('Erreur '+r.status+' : '+(b.msg||b.error_description||b.message||'inconnue'))}token=(await r.json()).access_token;
-for(const id in S)await section(id);$('#login').hidden=true;$('#panel').hidden=false;say('')}catch(x){say('Connexion impossible. Vérifiez internet et config.js.')}};
-async function section(id){const [title,cols]=S[id];const j=await(await api('/rest/v1/content?select=data&id=eq.'+id)).json();
-let rows=j[0]?.data;if(!rows){const h=new DOMParser().parseFromString(await(await fetch(id=='team'?'equipe.html':'projets.html')).text(),'text/html');
-rows=[...h.querySelector('main .grid').children].map(d=>id=='team'?{a:d.querySelector('h2').textContent,b:d.querySelector('p').textContent}:{a:d.querySelector('h3').textContent,b:d.querySelector('p').firstChild.textContent,c:d.querySelector('strong').textContent.replace(' DH TTC','')})}
-const s=document.createElement('section');s.innerHTML='<h2></h2><div></div><button class="btn">Ajouter</button> <button class="btn">Enregistrer</button>';
-s.querySelector('h2').textContent=title;const list=s.querySelector('div'),[add,save]=s.querySelectorAll('button');
-const row=r=>{const f=document.createElement('p');cols.forEach((c,i)=>{const n=document.createElement('input');n.placeholder=n.ariaLabel=c;n.value=r['abc'[i]]||'';f.append(n)});
-const x=document.createElement('button');x.textContent='Supprimer';x.onclick=()=>f.remove();f.append(x);list.append(f)};
-rows.forEach(row);add.onclick=()=>row({});
-save.onclick=async()=>{const data=[...list.children].map(f=>Object.fromEntries([...f.querySelectorAll('input')].map((n,i)=>['abc'[i],n.value.trim()])));
-const r=await api('/rest/v1/content',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id,data})});
-say(r.ok?title+' : modifications enregistrées.':title+' : échec, reconnectez-vous et réessayez.')};
-$('#panel').append(s)}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin – S2HZ</title><style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f1f4f6;color:#10242d}
+input,textarea,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #cdd5da}input,textarea{width:100%;background:#fff}button{cursor:pointer;background:#fff}.p{background:#093546;color:#fff;border-color:#093546}.d{color:#b3261e}
+#login{max-width:360px;margin:12vh auto;background:#fff;padding:32px;border-radius:14px;display:grid;gap:12px}#login img{width:170px;margin:auto}
+#app{display:flex;min-height:100vh}aside{width:230px;background:#093546;padding:20px 12px;display:flex;flex-direction:column;gap:4px}aside b{color:#fff;font-size:1.3rem;padding:0 12px 16px}aside button{background:none;border:0;color:#cfdde3;text-align:left}aside button[aria-current]{background:#ffffff22;color:#fff}
+main{flex:1;padding:28px;min-width:0}h1{margin:0 0 18px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:12px}.cards strong{display:block;font-size:2.2rem}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}#msg{position:fixed;right:16px;bottom:16px;background:#10242d;color:#fff;padding:12px 18px;border-radius:8px}#msg:empty{display:none}
+@media(max-width:700px){#app{flex-direction:column}aside{width:auto;flex-direction:row;flex-wrap:wrap}}</style></head><body>
+<form id="login"><img src="img/logo.png" alt="S2HZ"><input id="em" type="email" placeholder="Email" aria-label="Email" required><input id="pw" type="password" placeholder="Mot de passe" aria-label="Mot de passe" required><button class="p">Se connecter</button></form>
+<div id="app" hidden><aside><b>S2HZ Admin</b></aside><main></main></div><div id="msg" role="status"></div>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+let token,cur;const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('#msg').textContent='',6000)};
+async function api(p,o={}){const r=await fetch(SB.url+p,{...o,headers:{apikey:SB.key,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}});
+if(!r.ok){const b=await r.json().catch(()=>({}));throw Error(r.status+' : '+(b.msg||b.message||b.error_description||'erreur'))}return r}
+const S={team:{t:'Équipe',c:['Nom et prénom','Fonction'],f:'equipe.html',g:d=>({a:d.querySelector('h2').textContent,b:d.querySelector('p').textContent})},
+projects:{t:'Projets',c:['Projet','Maître d’ouvrage','Montant (DH TTC)'],f:'projets.html',g:d=>({a:d.querySelector('h3').textContent,b:d.querySelector('p').firstChild.textContent,c:d.querySelector('strong').textContent.replace(' DH TTC','')})},
+home:{t:'Textes d’accueil',c:['Grand titre','Sous-titre','Présentation'],f:'index.html'}};
+async function load(id){const j=await(await api('/rest/v1/content?select=data&id=eq.'+id)).json();if(j[0])return j[0].data;
+const h=new DOMParser().parseFromString(await(await fetch(S[id].f)).text(),'text/html'),q=s=>h.querySelector(s).textContent;
+return id=='home'?[{a:q('.hero h1'),b:q('.hero p'),c:q('main section p')}]:[...h.querySelector('main .grid').children].map(S[id].g)}
+const msgs=async()=>(await api('/rest/v1/messages?select=*&order=created_at.desc')).json();
+const views={dash:'Tableau de bord',team:'Équipe',projects:'Projets',messages:'Messages',home:'Textes d’accueil'};
+async function show(v){cur=v;const m=$('main');document.querySelectorAll('aside button').forEach(b=>b.toggleAttribute('aria-current',b.value==v));m.replaceChildren(el('h1',views[v]),el('p','Chargement…'));
+try{const box=el('div');
+if(v=='dash'){box.className='cards';for(const [id,n] of [['team','Personnes'],['projects','Projets'],['messages','Messages']]){let c='–';try{c=(await(id=='messages'?msgs():load(id))).length}catch(e){}
+const d=el('div',null,'card');d.append(el('span',n),el('strong',c));box.append(d)}
+const a=el('a','Voir le site');a.href='index.html';a.target='_blank';box.append(a)}
+else if(v=='messages'){const l=await msgs();if(!l.length)box.append(el('p','Aucun message pour le moment.'));
+l.forEach(x=>{const d=el('div',null,'card'),b=el('button','Supprimer','d');b.onclick=async()=>{if(b.textContent!='Confirmer'){b.textContent='Confirmer';return}try{await api('/rest/v1/messages?id=eq.'+x.id,{method:'DELETE'});d.remove()}catch(e){say(e.message)}};
+d.append(el('b',x.nom+' · '+x.telephone),el('div',x.email+' · '+new Date(x.created_at).toLocaleString('fr')),el('p',x.message),b);box.append(d)})}
+else editor(box,v,await load(v));
+if(cur==v)m.replaceChildren(el('h1',views[v]),box)}catch(e){if(cur==v)m.replaceChildren(el('h1',views[v]),el('p','Erreur '+e.message+(v=='messages'||v=='dash'?' — lancez messages.sql dans Supabase.':'')))}}
+function editor(box,id,rows){const {c:cols}=S[id],list=el('div'),bar=el('div',null,'bar'),save=el('button','Enregistrer','p');
+const row=r=>{const d=el('div',null,'card'),g=el('div',null,'row');cols.forEach((n,i)=>{const x=el(n=='Présentation'?'textarea':'input');x.placeholder=x.ariaLabel=n;x.value=r['abc'[i]]||'';g.append(x)});d.append(g);
+if(id!='home'){const t=el('div',null,'bar');t.style.margin='10px 0 0';const up=el('button','↑ Monter'),del=el('button','Supprimer','d');up.onclick=()=>d.previousElementSibling&&list.insertBefore(d,d.previousElementSibling);del.onclick=()=>d.remove();t.append(up,del);d.append(t)}list.append(d)};
+if(id!='home'){const add=el('button','+ Ajouter'),s=el('input');add.onclick=()=>{row({});list.lastChild.scrollIntoView()};s.placeholder='Rechercher…';s.style.maxWidth='260px';s.oninput=()=>[...list.children].forEach(d=>d.hidden=![...d.querySelectorAll('input')].some(x=>x.value.toLowerCase().includes(s.value.toLowerCase())));bar.append(s,add)}
+save.onclick=async()=>{const data=[...list.children].map(d=>Object.fromEntries([...d.querySelectorAll('input,textarea')].map((x,i)=>['abc'[i],x.value.trim()])));
+try{await api('/rest/v1/content',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id,data})});say('Modifications enregistrées ✔')}catch(e){say('Échec '+e.message+' — reconnectez-vous.')}};
+bar.append(save);rows.forEach(row);box.append(bar,list)}
+for(const [v,n] of Object.entries(views)){const b=el('button',n);b.value=v;b.onclick=()=>show(v);$('aside').append(b)}
+const out=el('button','Déconnexion');out.onclick=()=>location.reload();$('aside').append(out);
+$('#login').onsubmit=async e=>{e.preventDefault();try{token=(await(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})})).json()).access_token;$('#login').hidden=true;$('#app').hidden=false;show('dash')}catch(x){say('Erreur '+x.message)}};
 </script></body></html>
