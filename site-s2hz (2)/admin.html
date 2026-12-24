@@ -7,7 +7,7 @@ const S={team:['Équipe',['Nom et prénom','Fonction']],projects:['Projets',['Pr
 const api=(p,o={})=>fetch(SB.url+p,{...o,headers:{apikey:SB.key,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}});
 if(!SB.url)say('Configuration manquante : remplissez config.js.');
 $('#login').onsubmit=async e=>{e.preventDefault();try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
-if(!r.ok)return say('Email ou mot de passe incorrect.');token=(await r.json()).access_token;
+if(!r.ok){const b=await r.json().catch(()=>({}));return say('Erreur '+r.status+' : '+(b.msg||b.error_description||b.message||'inconnue'))}token=(await r.json()).access_token;
 for(const id in S)await section(id);$('#login').hidden=true;$('#panel').hidden=false;say('')}catch(x){say('Connexion impossible. Vérifiez internet et config.js.')}};
 async function section(id){const [title,cols]=S[id];const j=await(await api('/rest/v1/content?select=data&id=eq.'+id)).json();
 let rows=j[0]?.data;if(!rows){const h=new DOMParser().parseFromString(await(await fetch(id=='team'?'equipe.html':'projets.html')).text(),'text/html');
