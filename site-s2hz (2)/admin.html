@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
   <style>
     :root{
@@ -206,7 +206,7 @@
       messages:{title:"Messages",desc:"Consultez les demandes envoyées depuis votre site.",eyebrow:"Communication"},
       home:{title:"Textes d’accueil",desc:"Modifiez les textes affichés sur la page d’accueil.",eyebrow:"Website content"}
     };
-    const config = window.SB;
+    const config = typeof SB !== "undefined" ? SB : window.SB;
 
     function icons(root=document){ if(window.lucide) lucide.createIcons({root}); }
     function node(tag, cls, text){
@@ -407,10 +407,10 @@
           const actions=node("div","editor-actions");
           if(view!=="team"&&view!=="projects")return;
           const up=node("button","btn btn-ghost");up.type="button";up.append(document.createTextNode("↑ Monter"));
-          up.disabled=index===0;up.onclick=()=>{if(index>0){[rows[index-1],rows[index]]=[rows[index],rows[index-1]];renderEditor(container,view,rows);icons(container)}}
+          up.disabled=index===0;up.onclick=()=>{if(index>0){syncRows(rows);[rows[index-1],rows[index]]=[rows[index],rows[index-1]];renderEditor(container,view,rows);icons(container)}}
           const down=node("button","btn btn-ghost");down.type="button";down.append(document.createTextNode("↓ Descendre"));down.disabled=index===rows.length-1;
-          down.onclick=()=>{if(index<rows.length-1){[rows[index+1],rows[index]]=[rows[index],rows[index+1]];renderEditor(container,view,rows);icons(container)}}
-          const del=node("button","btn btn-danger");del.type="button";del.append(document.createTextNode("Supprimer"));del.onclick=()=>{if(confirm("Supprimer cet élément ?")){rows.splice(index,1);renderEditor(container,view,rows);icons(container)}}
+          down.onclick=()=>{if(index<rows.length-1){syncRows(rows);[rows[index+1],rows[index]]=[rows[index],rows[index+1]];renderEditor(container,view,rows);icons(container)}}
+          const del=node("button","btn btn-danger");del.type="button";del.append(document.createTextNode("Supprimer"));del.onclick=()=>{if(confirm("Supprimer cet élément ?")){syncRows(rows);rows.splice(index,1);renderEditor(container,view,rows);icons(container)}}
           actions.append(up,down,del);card.append(actions);
         }
         container.append(card);
@@ -426,11 +426,12 @@
       };
       saveBar.append(save);container.append(saveBar);
     }
-    function renderEditor(container,view,rows){container.replaceChildren();editorFor(view,rows,container)}
+    function syncRows(rows){$$(".editor-row").forEach((card,i)=>$$("input,textarea",card).forEach((x,k)=>{if(rows[i])rows[i]["abc"[k]]=x.value}))}
+    function renderEditor(container,view,rows){container.replaceChildren(pageHeader(view));editorFor(view,rows,container)}
     function addRecord(view){
       const rows=state.records[view]||[];
-      rows.push(view==="team"?{a:"",b:""}:{a:"",b:"",c:""});
-      state.records[view]=rows;renderCurrent();
+      syncRows(rows);rows.push(view==="team"?{a:"",b:""}:{a:"",b:"",c:""});
+      state.records[view]=rows;const content=$("#pageContent");renderEditor(content,view,rows);icons(content);
       setTimeout(()=>$(".editor-row:last-child input")?.focus(),30);
     }
     function editRecord(view,index,row){
