@@ -14,6 +14,26 @@ h1{display:flex;align-items:center;gap:12px}.badge{display:grid;place-items:cent
 .field{display:flex;align-items:center;position:relative}.field>.i{position:absolute;left:12px;color:#6b818b;pointer-events:none}.field>input,.field>textarea{padding-left:40px}.field>textarea{min-height:90px}.field:has(textarea)>.i{top:13px}
 :focus-visible{outline:2px solid #1f7a99;outline-offset:2px}
 @media(max-width:700px){aside .out{margin-top:0}}
+
+:root{--n:#093546;--a:#e8a317;--l:#dfe6ea;--s:0 6px 20px #09354612}
+body{background:#eef2f4}
+input,textarea,button{border-radius:10px;border-color:var(--l);transition:border-color .15s,box-shadow .15s,background .15s}
+input:focus,textarea:focus{outline:0;border-color:var(--n);box-shadow:0 0 0 4px #0935461f}
+button:hover{border-color:var(--n)}.p{font-weight:600;padding-inline:20px}.p:hover{background:#10506a}.d:hover{background:#fdecea;border-color:#b3261e}
+body:has(#login:not([hidden])){background:linear-gradient(135deg,#093546,#14586f);min-height:100vh}
+#login{max-width:400px;padding:40px 32px;gap:16px;border-top:6px solid var(--a);box-shadow:0 24px 60px #0005}#login .p{padding:13px}
+aside{width:250px;background:linear-gradient(180deg,#093546,#06222d);padding:24px 14px;gap:6px;position:sticky;top:0;height:100vh}
+aside b{border-bottom:1px solid #ffffff1f;margin-bottom:14px}
+aside button{padding:12px 14px;border:0}aside button[aria-current]{background:var(--a);color:#10242d;font-weight:600}aside button[aria-current]:hover{background:var(--a)}
+main{padding:0 32px 40px}main>*{max-width:1100px}
+main>h1{max-width:none;margin:0 -32px 28px;padding:18px 32px;background:#fff;border-bottom:1px solid var(--l);font-size:1.5rem}
+.card{border:1px solid var(--l);border-radius:14px;box-shadow:var(--s)}
+.cards{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.cards .card{padding:28px 24px;gap:4px 18px;border-top:4px solid var(--n)}.cards .card:hover{box-shadow:0 14px 30px #09354626}
+.cards .badge{width:64px;height:64px}.cards .badge .i{width:30px;height:30px}.cards strong{font-size:2.8rem;color:var(--n)}.cards .card>span:not(.badge){color:#566b74}
+.cards .link{grid-column:1/-1;justify-self:start;background:var(--n);color:#fff;padding:11px 20px;border-radius:10px;text-decoration:none}
+.bar{align-items:center}.card .bar{justify-content:flex-end;border-top:1px solid var(--l);padding-top:12px}
+@media(max-width:700px){aside{width:auto;height:auto;position:static}main{padding:0 14px 30px}main>h1{margin:0 -14px 18px;padding:14px}}
 </style></head><body>
 <form id="login"><img src="img/logo.png" alt="S2HZ"><input id="em" type="email" placeholder="Email" aria-label="Email" required><input id="pw" type="password" placeholder="Mot de passe" aria-label="Mot de passe" required><button class="p">Se connecter</button></form>
 <div id="app" hidden><aside><b>S2HZ Admin</b></aside><main></main></div><div id="msg" role="status"></div>
